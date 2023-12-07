@@ -1,0 +1,10 @@
+[package]
+name = "rustlegraph"
+version = "0.1.0"
+edition = "2018"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+image = "0.23"
+symphonia = { version = "0.5", default-features = false, features=["mp3", "mpa", "isomp4", "ogg", "wav"] }
