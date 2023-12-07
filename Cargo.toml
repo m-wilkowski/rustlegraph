@@ -7,4 +7,4 @@ edition = "2018"
 
 [dependencies]
 image = "0.23"
-symphonia = { version = "0.5", default-features = false, features=["mp3", "mpa", "isomp4", "ogg", "wav"] }
+symphonia = { version = "0.5", default-features = false, features=["mp3", "mpa", "isomp4", "ogg", "wav", "alac", "aac"] }
