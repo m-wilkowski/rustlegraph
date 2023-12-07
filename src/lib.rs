@@ -38,7 +38,13 @@ impl Vizualizer {
         }
     }
 
-    pub fn render_to_image(&self, until: Time, img: &mut RgbaImage) {
+    pub fn render_to_image<Container>(
+        &self,
+        until: Time,
+        img: &mut ImageBuffer<Rgba<u8>, Container>,
+    ) where
+        Container: std::ops::Deref<Target = [u8]> + std::ops::DerefMut,
+    {
         assert_eq!(img.width(), self.params.width);
         assert_eq!(img.height(), self.params.height);
 
