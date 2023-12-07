@@ -38,7 +38,7 @@ impl Vizualizer {
         }
     }
 
-    pub fn render_into_image(&self, until: Time, img: &mut RgbaImage) {
+    pub fn render_to_image(&self, until: Time, img: &mut RgbaImage) {
         assert_eq!(img.width(), self.params.width);
         assert_eq!(img.height(), self.params.height);
 

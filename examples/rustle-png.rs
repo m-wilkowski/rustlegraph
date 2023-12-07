@@ -22,6 +22,6 @@ fn main() {
         seconds: 2,
         frac: 0.,
     };
-    viz.render_into_image(time, &mut img);
+    viz.render_to_image(time, &mut img);
     img.save("output.png").unwrap();
 }
