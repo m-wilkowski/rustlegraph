@@ -1,13 +1,29 @@
-use image::{Rgba, RgbaImage};
+use image::{ImageBuffer, Rgba};
 use symphonia::core::audio::{AudioBufferRef, Signal};
 use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
-use symphonia::core::errors::Error;
+use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::{FormatOptions, FormatReader};
 pub use symphonia::core::io::MediaSource;
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 pub use symphonia::core::units::Time;
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error("Dimension supplied to render ({supplied_width}x{supplied_height}) does not equal the preprocessed dimensions ({preprocessed_width}x{preprocessed_height})")]
+    DimensionMismatch {
+        supplied_width: u32,
+        supplied_height: u32,
+        preprocessed_width: u32,
+        preprocessed_height: u32,
+    },
+    #[error("Dimensions should be larger than 0")]
+    ZeroDimensions,
+    #[error("Could not find codec information")]
+    CodecError(SymphoniaError),
+}
 
 pub struct Vizualizer {
     params: VizualizationParameters,
@@ -16,7 +32,7 @@ pub struct Vizualizer {
     time: Time,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct VizualizationParameters {
     pub width: u32,
     pub height: u32,
@@ -26,27 +42,37 @@ pub struct VizualizationParameters {
 }
 
 impl Vizualizer {
-    pub fn new(params: VizualizationParameters, source: Box<dyn MediaSource>) -> Self {
-        let (waveform, time) = Self::extract_waveform(params.width as usize, source);
-        println!("time: {:?}", time);
+    pub fn new(
+        params: VizualizationParameters,
+        source: Box<dyn MediaSource>,
+    ) -> Result<Self, Error> {
+        let (waveform, time) = Self::extract_waveform(params.width as usize, source)?;
+        log::debug!("time: {:?} in {} samples", time, waveform.len());
         let peak = *waveform.iter().max().unwrap();
-        Self {
+        Ok(Self {
             time,
             peak,
             params,
             waveform,
-        }
+        })
     }
 
     pub fn render_to_image<Container>(
         &self,
         until: Time,
         img: &mut ImageBuffer<Rgba<u8>, Container>,
-    ) where
+    ) -> Result<(), Error>
+    where
         Container: std::ops::Deref<Target = [u8]> + std::ops::DerefMut,
     {
-        assert_eq!(img.width(), self.params.width);
-        assert_eq!(img.height(), self.params.height);
+        if (img.width() != self.params.width) || (img.height() != self.params.height) {
+            return Err(Error::DimensionMismatch {
+                supplied_width: img.width(),
+                supplied_height: img.height(),
+                preprocessed_width: self.params.width,
+                preprocessed_height: self.params.height,
+            });
+        }
 
         let until = until.seconds as f64 + until.frac;
         let time = self.time.seconds as f64 + self.time.frac;
@@ -69,9 +95,17 @@ impl Vizualizer {
                 img.put_pixel(x as u32, y, color);
             }
         }
+        Ok(())
     }
 
-    fn extract_waveform(len: usize, source: Box<dyn MediaSource>) -> (Vec<u32>, Time) {
+    fn extract_waveform(
+        len: usize,
+        source: Box<dyn MediaSource>,
+    ) -> Result<(Vec<u32>, Time), Error> {
+        if len == 0 {
+            return Err(Error::ZeroDimensions);
+        }
+
         // Create the media source stream.
         let mss = MediaSourceStream::new(source, Default::default());
 
@@ -86,7 +120,7 @@ impl Vizualizer {
         // Probe the media source.
         let probed = symphonia::default::get_probe()
             .format(&hint, mss, &fmt_opts, &meta_opts)
-            .expect("unsupported format");
+            .map_err(Error::CodecError)?;
 
         // Get the instantiated format reader.
         let mut format = probed.format;
@@ -127,14 +161,16 @@ impl Vizualizer {
             // Get the next packet from the media format.
             let packet = match format.next_packet() {
                 Ok(packet) => packet,
-                Err(Error::ResetRequired) => {
+                Err(SymphoniaError::ResetRequired) => {
                     // The track list has been changed. Re-examine it and create a new set of decoders,
                     // then restart the decode loop. This is an advanced feature and it is not
                     // unreasonable to consider this "the end." As of v0.5.0, the only usage of this is
                     // for chained OGG physical streams.
                     unimplemented!();
                 }
-                Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                Err(SymphoniaError::IoError(e))
+                    if e.kind() == std::io::ErrorKind::UnexpectedEof =>
+                {
                     break;
                 }
                 Err(err) => {
@@ -183,11 +219,11 @@ impl Vizualizer {
                         }
                     }
                 }
-                Err(Error::IoError(_)) => {
+                Err(SymphoniaError::IoError(_)) => {
                     // The packet failed to decode due to an IO error, skip the packet.
                     continue;
                 }
-                Err(Error::DecodeError(_)) => {
+                Err(SymphoniaError::DecodeError(_)) => {
                     // The packet failed to decode due to invalid data, skip the packet.
                     continue;
                 }
@@ -198,7 +234,7 @@ impl Vizualizer {
             }
         }
 
-        (waveform, Time::new(total_time as u64, total_time.fract()))
+        Ok((waveform, Time::new(total_time as u64, total_time.fract())))
     }
 
     fn count_samples(format: &mut Box<dyn FormatReader>) -> usize {
@@ -224,14 +260,16 @@ impl Vizualizer {
             // Get the next packet from the media format.
             let packet = match format.next_packet() {
                 Ok(packet) => packet,
-                Err(Error::ResetRequired) => {
+                Err(SymphoniaError::ResetRequired) => {
                     // The track list has been changed. Re-examine it and create a new set of decoders,
                     // then restart the decode loop. This is an advanced feature and it is not
                     // unreasonable to consider this "the end." As of v0.5.0, the only usage of this is
                     // for chained OGG physical streams.
                     unimplemented!();
                 }
-                Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                Err(SymphoniaError::IoError(e))
+                    if e.kind() == std::io::ErrorKind::UnexpectedEof =>
+                {
                     break;
                 }
                 Err(err) => {
@@ -267,11 +305,11 @@ impl Vizualizer {
                         }
                     }
                 }
-                Err(Error::IoError(_)) => {
+                Err(SymphoniaError::IoError(_)) => {
                     // The packet failed to decode due to an IO error, skip the packet.
                     continue;
                 }
-                Err(Error::DecodeError(_)) => {
+                Err(SymphoniaError::DecodeError(_)) => {
                     // The packet failed to decode due to invalid data, skip the packet.
                     continue;
                 }

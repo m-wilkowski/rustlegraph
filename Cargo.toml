@@ -8,3 +8,8 @@ edition = "2018"
 [dependencies]
 image = "0.23"
 symphonia = { version = "0.5", default-features = false, features=["mp3", "mpa", "isomp4", "ogg", "wav", "alac", "aac"] }
+thiserror = "1"
+log = "0.4"
+
+[dev-dependencies]
+anyhow = "1"

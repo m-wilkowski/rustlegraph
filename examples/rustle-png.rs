@@ -1,7 +1,7 @@
 use image::{Rgba, RgbaImage};
 use rustlegraph::*;
 
-fn main() {
+fn main() -> anyhow::Result<()> {
     // Get the first command line argument.
     let args: Vec<String> = std::env::args().collect();
     let path = args.get(1).expect("file path not provided");
@@ -16,12 +16,14 @@ fn main() {
         future_color: Rgba([128, 0, 0, 255]),
     };
 
-    let viz = Vizualizer::new(params.clone(), Box::new(src));
+    let viz = Vizualizer::new(params.clone(), Box::new(src))?;
     let mut img = RgbaImage::new(params.width, params.height);
     let time = Time {
         seconds: 2,
         frac: 0.,
     };
-    viz.render_to_image(time, &mut img);
-    img.save("output.png").unwrap();
+    viz.render_to_image(time, &mut img)?;
+    img.save("output.png")?;
+
+    Ok(())
 }
