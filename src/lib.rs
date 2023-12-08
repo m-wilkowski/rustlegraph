@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use image::{ImageBuffer, Rgba};
 use symphonia::core::audio::{AudioBufferRef, Signal};
 use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
@@ -45,8 +47,17 @@ impl Vizualizer {
     pub fn new(
         params: VizualizationParameters,
         source: Box<dyn MediaSource>,
+        mime_type: Option<&str>,
+        filename: Option<&Path>,
     ) -> Result<Self, Error> {
-        let (waveform, time) = Self::extract_waveform(params.width as usize, source)?;
+        let (waveform, time) = Self::extract_waveform(
+            params.width as usize,
+            source,
+            mime_type,
+            filename
+                .and_then(Path::extension)
+                .and_then(std::ffi::OsStr::to_str),
+        )?;
         log::debug!("time: {:?} in {} samples", time, waveform.len());
         let peak = *waveform.iter().max().unwrap();
         Ok(Self {
@@ -101,6 +112,8 @@ impl Vizualizer {
     fn extract_waveform(
         len: usize,
         source: Box<dyn MediaSource>,
+        mime_type: Option<&str>,
+        extension: Option<&str>,
     ) -> Result<(Vec<u32>, Time), Error> {
         if len == 0 {
             return Err(Error::ZeroDimensions);
@@ -111,7 +124,12 @@ impl Vizualizer {
 
         // Create a probe hint using the file's extension. [Optional]
         let mut hint = Hint::new();
-        hint.with_extension("mp3");
+        if let Some(ext) = extension {
+            hint.with_extension(ext);
+        }
+        if let Some(mime) = mime_type {
+            hint.mime_type(mime);
+        }
 
         // Use the default options for metadata and format readers.
         let meta_opts: MetadataOptions = Default::default();

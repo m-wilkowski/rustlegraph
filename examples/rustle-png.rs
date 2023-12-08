@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use image::{Rgba, RgbaImage};
 use rustlegraph::*;
 
@@ -16,7 +18,7 @@ fn main() -> anyhow::Result<()> {
         future_color: Rgba([128, 0, 0, 255]),
     };
 
-    let viz = Vizualizer::new(params.clone(), Box::new(src))?;
+    let viz = Vizualizer::new(params.clone(), Box::new(src), None, Some(Path::new(path)))?;
     let mut img = RgbaImage::new(params.width, params.height);
     let time = Time {
         seconds: 2,
