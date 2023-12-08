@@ -25,6 +25,10 @@ pub enum Error {
     ZeroDimensions,
     #[error("Could not find codec information")]
     CodecError(SymphoniaError),
+    #[error("Error reading the audio")]
+    AudioError(#[from] SymphoniaError),
+    #[error("Unknown length")]
+    UnknownLength,
 }
 
 pub struct Vizualizer {
@@ -150,7 +154,7 @@ impl Vizualizer {
             .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
             .expect("no supported audio tracks");
 
-        let total_frames = track.codec_params.n_frames.expect("known audio length");
+        let total_frames = track.codec_params.n_frames.ok_or(Error::UnknownLength)?;
         let sample_rate = track.codec_params.sample_rate.unwrap();
 
         println!("frames: {:?}", total_frames);
@@ -159,9 +163,7 @@ impl Vizualizer {
         let dec_opts: DecoderOptions = Default::default();
 
         // Create a decoder for the track.
-        let mut decoder = symphonia::default::get_codecs()
-            .make(&track.codec_params, &dec_opts)
-            .expect("unsupported codec");
+        let mut decoder = symphonia::default::get_codecs().make(&track.codec_params, &dec_opts)?;
 
         // Store the track identifier, it will be used to filter packets.
         let track_id = track.id;
