@@ -154,10 +154,7 @@ impl Vizualizer {
             .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
             .expect("no supported audio tracks");
 
-        let total_frames = track.codec_params.n_frames.ok_or(Error::UnknownLength)?;
         let sample_rate = track.codec_params.sample_rate.unwrap();
-
-        println!("frames: {:?}", total_frames);
 
         // Use the default options for the decoder.
         let dec_opts: DecoderOptions = Default::default();
