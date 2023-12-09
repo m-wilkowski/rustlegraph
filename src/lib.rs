@@ -29,6 +29,8 @@ pub enum Error {
     AudioError(#[from] SymphoniaError),
     #[error("Unknown length")]
     UnknownLength,
+    #[error("Audio data contains no samples")]
+    EmptyAudioFragment,
 }
 
 pub struct Vizualizer {
@@ -96,8 +98,11 @@ impl Vizualizer {
 
         let baseline = self.params.height / 2;
 
+        let peak = std::cmp::max(self.peak, 1);
+
         for x in 0..self.waveform.len() {
-            let range = self.params.height * self.waveform[x] / self.peak;
+            // Draw at least two pixels
+            let range = std::cmp::max(2, self.params.height * self.waveform[x] / peak);
             let start = baseline - range / 2;
             let end = baseline + range / 2;
 
@@ -172,6 +177,10 @@ impl Vizualizer {
 
         let n_samples = Self::count_samples(&mut format);
         let total_time = n_samples as f64 / sample_rate as f64;
+
+        if n_samples == 0 {
+            return Err(Error::EmptyAudioFragment);
+        }
 
         // The decode loop.
         loop {
