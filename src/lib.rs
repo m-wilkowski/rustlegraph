@@ -62,6 +62,10 @@ impl Vizualizer {
         Self::new(params, source, mime_type, Some(filename))
     }
 
+    pub fn time(&self) -> &Time {
+        &self.time
+    }
+
     pub fn new(
         params: VizualizationParameters,
         source: Box<dyn MediaSource>,
