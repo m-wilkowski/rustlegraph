@@ -1,3 +1,4 @@
+use std::fs::File;
 use std::path::Path;
 
 use image::{ImageBuffer, Rgba};
@@ -31,6 +32,8 @@ pub enum Error {
     UnknownLength,
     #[error("Audio data contains no samples")]
     EmptyAudioFragment,
+    #[error("Error reading input")]
+    IoError(#[from] std::io::Error),
 }
 
 pub struct Vizualizer {
@@ -50,6 +53,15 @@ pub struct VizualizationParameters {
 }
 
 impl Vizualizer {
+    pub fn from_file(
+        params: VizualizationParameters,
+        mime_type: Option<&str>,
+        filename: &Path,
+    ) -> Result<Self, Error> {
+        let source: Box<dyn MediaSource> = Box::new(File::open(filename)?);
+        Self::new(params, source, mime_type, Some(filename))
+    }
+
     pub fn new(
         params: VizualizationParameters,
         source: Box<dyn MediaSource>,
