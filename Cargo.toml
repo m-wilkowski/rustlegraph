@@ -7,7 +7,7 @@ license = "AGPL-3.0-or-later"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-image = "0.23"
+image = "0.24"
 symphonia = { version = "0.5", default-features = false, features=["mp3", "mpa", "isomp4", "ogg", "wav", "alac", "aac"] }
 thiserror = "1"
 log = "0.4"
