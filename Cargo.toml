@@ -1,15 +1,14 @@
 [package]
 name = "rustlegraph"
+edition = "2024"
+rust-version = "1.85.0"
 version = "0.1.0"
-edition = "2018"
 license = "AGPL-3.0-or-later"
 
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
-
 [dependencies]
-image = "0.24"
+image = { version = "0.25", default-features = false, features = ["png"] }
 symphonia = { version = "0.5", default-features = false, features=["mp3", "mpa", "isomp4", "ogg", "wav", "alac", "aac", "vorbis"] }
-thiserror = "1"
+thiserror = "2"
 log = "0.4"
 
 [dev-dependencies]
